@@ -29,7 +29,7 @@
   const offset = $derived(clip ? Math.max(0, (now - clip.start) / 1000) : 0);
 
   let loaded: Clip | null = null;
-  let source: { destroy(): void } | null = null;
+  let source: { destroy(): void; seek(t: number): void } | null = null;
 
   function teardown() {
     source?.destroy();
@@ -69,6 +69,9 @@
       video.src = url;
       video.currentTime = at;
       source = {
+        seek(t) {
+          video.currentTime = t;
+        },
         destroy() {
           video.removeAttribute('src');
           video.load();
@@ -99,7 +102,7 @@
       if (t === null || !loaded || status === 'error') return;
       const want = (t - loaded.start) / 1000;
       if (Math.abs(video.currentTime - want) > 0.4 && !(playback.playing && video.seeking)) {
-        video.currentTime = Math.max(0, want);
+        source?.seek(Math.max(0, want));
       }
     });
   });

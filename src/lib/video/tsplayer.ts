@@ -7,12 +7,12 @@
  * Video time 0 = the file's first video PTS.
  */
 import muxjs from 'mux.js';
-import { firstKeyframe, headerPackets, lastKeyframe, probeVideo, type TsProbe } from './tsutil';
+import { firstKeyframe, headerPackets, keyframeBefore, lastKeyframe, offsetForTime, probeVideo, type TsProbe } from './tsutil';
 
 const CHUNK = 2 << 20; // bytes read per step (~1 s of 4K dashcam video)
 const AHEAD = 12; // seconds to keep buffered ahead of the playhead
 const BEHIND = 8; // seconds to keep behind it
-const PREROLL = 2.5; // seconds to start reading before a seek target, to catch a keyframe
+const PREROLL = 2.5; // first guess: seconds before a seek target where a keyframe should be
 
 type MediaSourceCtor = { new (): MediaSource; isTypeSupported(type: string): boolean };
 /** iPhone Safari only has ManagedMediaSource (iOS 17.1+). */
@@ -40,6 +40,8 @@ export class TsPlayer {
   private needInit = true;
   private destroyed = false;
   private started = false; // load() has probed the file
+  private target = 0; // where to start once load() finishes (seeks can arrive meanwhile)
+  private seekTime = 0; // the time the current read position was chosen for
   private header: Uint8Array | null = null; // PAT/PMT packets from the start of the file
   private aligned = false; // the current transmuxer has been fed from a keyframe
   private pts0 = 0;
@@ -63,6 +65,7 @@ export class TsPlayer {
 
   /** Start loading at `t` seconds into the file. */
   async load(t: number) {
+    this.target = t;
     await this.ready;
     this.probe = await probeVideo(this.file);
     this.pts0 = this.probe?.pts ?? 0;
@@ -70,8 +73,14 @@ export class TsPlayer {
     if (this.destroyed) return;
     this.ms.duration = this.duration;
     this.started = true;
-    this.restartAt(t);
-    this.video.currentTime = t;
+    this.restartAt(this.target);
+    this.video.currentTime = this.target;
+  }
+
+  /** Jump to `t` seconds into the file, even while load() is still probing it. */
+  seek(t: number) {
+    if (this.started) this.video.currentTime = t;
+    else this.target = t;
   }
 
   destroy() {
@@ -100,6 +109,7 @@ export class TsPlayer {
   private restartAt(t: number) {
     this.generation++;
     this.queue = [];
+    this.seekTime = t;
     const est = Math.max(0, ((t - PREROLL) / Math.max(1, this.duration)) * this.file.size);
     this.pos = Math.floor(est / 188) * 188;
     this.aligned = this.pos === 0;
@@ -205,10 +215,17 @@ export class TsPlayer {
     const gen = this.generation;
     const size = this.file.size;
     const probe = this.probe;
+    const stale = () => gen !== this.generation || this.destroyed;
+    // After a seek, start at the last keyframe before the target. Keyframes can
+    // be several seconds apart, so find it rather than guess.
+    if (!this.aligned && probe && this.seekTime > 0) {
+      const at = await offsetForTime(this.file, this.seekTime, this.duration, probe);
+      const k = await keyframeBefore(this.file, at, probe);
+      if (!stale()) this.pos = k;
+    }
     let start = this.pos;
     let end = Math.min(size, start + CHUNK);
     let buf = new Uint8Array(await this.file.slice(start, end).arrayBuffer());
-    const stale = () => gen !== this.generation || this.destroyed;
     const extend = async () => {
       const more = new Uint8Array(await this.file.slice(end, Math.min(size, end + CHUNK)).arrayBuffer());
       const joined = new Uint8Array(buf.length + more.length);

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://thulrus.github.io/dashcam-gps-extractor/sitemap.xml

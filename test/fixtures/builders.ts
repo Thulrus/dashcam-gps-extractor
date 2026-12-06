@@ -165,17 +165,17 @@ function crc32mpeg(b: Uint8Array): number {
   return crc >>> 0;
 }
 
-function psiPacket(pid: number, section: Uint8Array, cc: number): Uint8Array {
+export function psiPacket(pid: number, section: Uint8Array, cc: number): Uint8Array {
   const withCrc = cat(section, be32(crc32mpeg(section)));
   return pad(cat([0x47, 0x40 | (pid >> 8), pid & 255, 0x10 | (cc & 15), 0x00], withCrc), 188, 0xff);
 }
 
-function patSection(pmtPid: number) {
+export function patSection(pmtPid: number) {
   const body = [0x00, 0x01, 0xc1, 0x00, 0x00, ...be16(1), ...be16(0xe000 | pmtPid)];
   return cat([0x00, ...be16(0xb000 | (body.length + 4))], body);
 }
 
-function pmtSection(streams: [type: number, pid: number][]) {
+export function pmtSection(streams: [type: number, pid: number][]) {
   const es = streams.flatMap(([t, p]) => [t, ...be16(0xe000 | p), 0xf0, 0x00]);
   const body = [0x00, 0x01, 0xc1, 0x00, 0x00, ...be16(0xe000 | streams[0][1]), 0xf0, 0x00, ...es];
   return cat([0x02, ...be16(0xb000 | (body.length + 4))], body);

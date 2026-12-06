@@ -27,6 +27,18 @@
     "mux.js": "^6.3.0",
     "uplot": "^1.6.32"
   },
-  "description": "Extract the GPS track from dashcam videos and view it on a map. Runs entirely in the browser.",
-  "license": "GPL-3.0-or-later"
+  "description": "Extract the GPS track from dashcam videos, view it on a map in sync with the footage, and export GPX/KML. Runs entirely in the browser.",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://thulrus.github.io/dashcam-gps-extractor/",
+  "keywords": [
+    "dashcam",
+    "gps",
+    "gpx",
+    "kml",
+    "ligogps",
+    "dashcam-gps",
+    "video",
+    "map",
+    "exiftool"
+  ]
 }

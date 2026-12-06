@@ -4,14 +4,73 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashcam GPS Extractor: see where your dashcam has been</title>
-    <meta name="description" content="Extract the hidden GPS track from dashcam videos and see it on a map. Export GPX, KML, GeoJSON or CSV. Runs entirely in your browser, so nothing is uploaded." />
-    <meta property="og:title" content="Dashcam GPS Extractor" />
-    <meta property="og:description" content="Pull the GPS track out of your dashcam videos. Map, speed and altitude charts, GPX/KML export. 100% in your browser." />
+    <title>Dashcam GPS Extractor: view dashcam GPS on a map, export GPX</title>
+    <meta name="description" content="Free, private tool to extract the GPS track hidden in dashcam videos. See the route on a map beside the footage, save clips, and export GPX or KML. Nothing is uploaded." />
+    <link rel="canonical" href="https://thulrus.github.io/dashcam-gps-extractor/" />
     <meta name="theme-color" content="#257de0" />
+
+    <!-- Link previews (Open Graph / Twitter / Slack / Discord…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dashcam GPS Extractor" />
+    <meta property="og:url" content="https://thulrus.github.io/dashcam-gps-extractor/" />
+    <meta property="og:title" content="Dashcam GPS Extractor: see where your dashcam has been" />
+    <meta property="og:description" content="Pull the hidden GPS track out of your dashcam videos. Map, synced video, speed charts, GPX and KML export. Free, and it runs entirely in your browser." />
+    <meta property="og:image" content="https://thulrus.github.io/dashcam-gps-extractor/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dashcam GPS Extractor showing a drive over the Golden Gate Bridge on a map beside the dashcam video, with speed and altitude charts" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Dashcam GPS Extractor",
+        "url": "https://thulrus.github.io/dashcam-gps-extractor/",
+        "description": "Extract the GPS track hidden in dashcam videos (LigoGPS and others) and view it on a map in sync with the footage. Export GPX, KML, GeoJSON or CSV, and save clips of an event. Runs entirely in the browser; videos are never uploaded.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Edge, Firefox or Safari)",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "image": "https://thulrus.github.io/dashcam-gps-extractor/og-image.png",
+        "screenshot": "https://thulrus.github.io/dashcam-gps-extractor/screenshots/trip.png",
+        "featureList": [
+          "Extract GPS from dashcam video files (.ts, .mp4, .mov)",
+          "Decode encrypted LigoGPS metadata used by many 4K dashcams",
+          "Map view synced with front and rear camera video",
+          "Speed and altitude charts",
+          "Export GPX, KML, GeoJSON and CSV",
+          "Save an event clip as MP4 without re-encoding",
+          "Private: runs locally in the browser, nothing is uploaded"
+        ],
+        "codeRepository": "https://github.com/Thulrus/dashcam-gps-extractor"
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <main style="max-width: 44rem; margin: 3rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
+        <h1>Dashcam GPS Extractor</h1>
+        <p><strong>This app needs JavaScript.</strong> Please enable it to use the tool.</p>
+        <p>
+          A free web app that pulls the GPS track out of your dashcam videos and shows it on a map
+          beside the footage. Click a spot on the route and the video jumps there. Save the moment
+          you need as an MP4, or export the whole drive as GPX (Strava, Garmin), KML (Google Earth),
+          GeoJSON or CSV.
+        </p>
+        <ul>
+          <li>Private: everything runs in your browser and your videos are never uploaded.</li>
+          <li>Fast: only the small GPS metadata blocks are read, so a full SD card takes seconds.</li>
+          <li>Handles whole SD cards: clips become trips, front and rear cameras are merged.</li>
+          <li>Supports LigoGPS (encrypted and plain), used by many budget 4K dashcams such as
+            CoolCrazy, Redtiger, Rexing, Kenwood, BlueSkySea, Yada and GKU.</li>
+        </ul>
+        <p><a href="https://github.com/Thulrus/dashcam-gps-extractor">Source code and documentation on GitHub</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

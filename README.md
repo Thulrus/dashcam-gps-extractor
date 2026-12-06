@@ -1,10 +1,19 @@
 # Dashcam GPS Extractor
 
-**See where your dashcam has been, and find the moment you need.** Drop in your dashcam videos to
-pull out the GPS track hidden inside them. You get the route on a map next to the video, speed and
-altitude charts, and exports of both the track and the footage.
+### **[▶ Open the app: thulrus.github.io/dashcam-gps-extractor](https://thulrus.github.io/dashcam-gps-extractor/)**
 
-**[Open the app →](https://thulrus.github.io/dashcam-gps-extractor/)**
+Free and private, and nothing to install. It runs in your browser, and your videos are never uploaded.
+
+**See where your dashcam has been, and find the moment you need.** Many dashcams quietly record a
+GPS track inside every video file. Drop in your videos (or the whole SD card) and this app pulls
+that track out. You get the route on a map next to the video, speed and altitude charts, and
+exports of both the track and the footage.
+
+[![The app showing a drive over the Golden Gate Bridge: route on the map, dashcam video beside it, speed and altitude charts below](public/screenshots/trip.png)](https://thulrus.github.io/dashcam-gps-extractor/)
+
+<sub>Screenshots use generated demo footage and a made-up drive, not anyone's real videos.</sub>
+
+## What it does
 
 - **Private:** everything runs in your browser. Your videos are never uploaded anywhere.
 - **Fast:** it reads only the small metadata blocks, so a 10 GB SD card takes seconds.
@@ -18,6 +27,21 @@ altitude charts, and exports of both the track and the footage.
 - **Replay trips:** play a drive back (map only at up to 120×, or with video at up to 8×), scrub
   through it, and follow the car on the map with a live readout of speed, heading, altitude and distance.
 - **Exports:** GPX (Strava, Garmin…), KML (Google Earth), GeoJSON, CSV.
+
+<table>
+  <tr>
+    <td width="50%"><img src="public/screenshots/trips.png" alt="A folder of clips grouped into two trips on the map"><br><sub>A folder of clips becomes trips</sub></td>
+    <td width="50%"><img src="public/screenshots/save-event.png" alt="The Save event dialog with a 30-second range around the playhead"><br><sub>Save the 30 seconds that matter</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="public/screenshots/dark.png" alt="Dark theme following the car with the rear camera video"><br><sub>Rear camera, dark theme, follow mode</sub></td>
+    <td width="50%" valign="top">
+      <b>Works with</b> MPEG-TS (<code>.ts</code>), MP4 and MOV files from dashcams that use the
+      LigoGPS format: CoolCrazy, Redtiger, Rexing, Kenwood, BlueSkySea, Yada, GKU and many
+      unbranded or rebranded 4K dashcams. <a href="#supported-cameras">More below.</a>
+    </td>
+  </tr>
+</table>
 
 ### Finding an event
 
@@ -106,6 +130,18 @@ DASHCAM_DIR=/path/to/your/videos npx vitest run test/exiftool-compare.test.ts
 ```
 
 Never commit real footage or tracks to this repo. The `.gitignore` is an allowlist to help with that.
+
+### Screenshots
+
+The screenshots and the link-preview image (`public/og-image.png`) are made from generated demo
+footage: a drawn road, plus a GPS track along public roads near the Golden Gate Bridge, encoded as
+LigoGPS like a real camera would. To regenerate them (needs ffmpeg and Google Chrome):
+
+```sh
+node scripts/demo/make-footage.ts demo          # writes demo/*.ts (git-ignored)
+npm run build && npx vite preview --port 4789 &
+npm i --no-save playwright && node scripts/demo/screenshots.mjs demo
+```
 
 ## Credits and license
 

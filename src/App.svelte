@@ -4,6 +4,9 @@
   import Icon from './components/Icon.svelte';
   import Landing from './components/Landing.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import PlaybackBar from './components/PlaybackBar.svelte';
+  import PrivacyBadge from './components/PrivacyBadge.svelte';
+  import { playback } from './lib/playback.svelte';
   import { app, filesFromDrop, filesFromInput } from './lib/state.svelte';
   import { REPO_URL } from './lib/meta';
 
@@ -22,9 +25,11 @@
   });
 
   const hasData = $derived(app.files.length > 0);
-  const chartTrip = $derived(
-    app.selected !== null ? app.trips.find((t) => t.id === app.selected) : app.trips.length === 1 ? app.trips[0] : undefined,
-  );
+  const chartTrip = $derived(app.activeTrip);
+  $effect(() => {
+    void app.activeTrip;
+    playback.syncTrip();
+  });
 
   function hasFiles(e: DragEvent) {
     return e.dataTransfer?.types.includes('Files');
@@ -70,6 +75,7 @@
       <div class="brand">
         <span class="logo"><Icon name="route" size={18} /></span>
         <span class="title hide-sm">Dashcam GPS Extractor</span>
+        <PrivacyBadge />
       </div>
       <div class="tools">
         <div class="segmented" role="group" aria-label="Units">
@@ -102,6 +108,9 @@
             <M.default {dark} />
           {/await}
         </div>
+        {#if chartTrip}
+          <PlaybackBar trip={chartTrip} {dark} />
+        {/if}
         <div class="bottom">
           {#if chartTrip}
             <Charts trip={chartTrip} {dark} />
@@ -116,7 +125,7 @@
       </main>
     </div>
     <footer>
-      <span><Icon name="lock" size={12} /> Processed locally. Your videos are never uploaded.</span>
+      <span><Icon name="lock" size={12} /> Your videos are processed on this device and never uploaded.</span>
       <a href={REPO_URL} target="_blank" rel="noopener"><Icon name="github" size={12} /> GitHub</a>
     </footer>
   </div>
@@ -185,7 +194,7 @@
   }
   main {
     display: grid;
-    grid-template-rows: 1fr 220px;
+    grid-template-rows: 1fr auto 200px;
     min-height: 0;
     min-width: 0;
   }
@@ -236,7 +245,7 @@
       order: 2;
     }
     main {
-      grid-template-rows: 55vh auto;
+      grid-template-rows: 55vh auto auto;
     }
   }
   .show-sm {
@@ -255,6 +264,11 @@
     header {
       flex-wrap: nowrap;
       padding: 8px 10px;
+      gap: 6px;
+    }
+    .brand {
+      gap: 6px;
+      min-width: 0;
     }
     .tools {
       flex-wrap: nowrap;

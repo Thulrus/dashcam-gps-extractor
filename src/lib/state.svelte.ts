@@ -50,6 +50,11 @@ class AppState {
     if (!this.files.length) return 0;
     return this.files.reduce((n, f) => n + (f.status === 'queued' ? 0 : f.status === 'reading' ? f.progress : 1), 0) / this.files.length;
   }
+  /** The trip being explored: the selected one, or the only one. */
+  get activeTrip(): Trip | undefined {
+    if (this.selected !== null) return this.trips.find((t) => t.id === this.selected);
+    return this.trips.length === 1 ? this.trips[0] : undefined;
+  }
   get visibleTrips(): Trip[] {
     return this.selected === null ? this.trips : this.trips.filter((t) => t.id === this.selected);
   }

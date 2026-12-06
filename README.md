@@ -9,7 +9,29 @@ GeoJSON or CSV.
 - **Private:** everything runs in your browser. Your videos are never uploaded anywhere.
 - **Fast:** it reads only the small metadata blocks, so a 10 GB SD card takes seconds.
 - **Handles a whole SD card:** drop the folder in. Clips become trips, and front/rear camera duplicates are merged.
+- **Replay trips:** play a drive back at 1–120× speed, scrub through it, and follow the car on the map
+  with a live readout of speed, heading, altitude and distance.
 - **Exports:** GPX (Strava, Garmin…), KML (Google Earth), GeoJSON, CSV.
+
+### Keyboard shortcuts (while a trip is open)
+
+| Key | Action |
+| --- | --- |
+| <kbd>Space</kbd> | Play / pause |
+| <kbd>←</kbd> <kbd>→</kbd> | Step 5 s (<kbd>Shift</kbd>: 30 s, <kbd>Alt</kbd>: one GPS point) |
+| <kbd>Home</kbd> <kbd>End</kbd> | Jump to the start / end |
+
+## Privacy
+
+Your video files never leave your device. The browser reads them from disk, and they are decoded
+locally in Web Workers. The site is static (GitHub Pages), so there is no server to upload to, and
+it uses no analytics, cookies or accounts.
+
+The only network traffic is map tiles from [OpenFreeMap](https://openfreemap.org). Like any web map,
+the tile server can see which area is being viewed. The production build ships a
+Content-Security-Policy that limits connections to the site itself and the tile server, so a bug or
+compromised dependency couldn't send your data anywhere else. You can confirm this in your browser's
+developer tools.
 
 ## Supported cameras
 

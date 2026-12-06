@@ -9,7 +9,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { app } from '../lib/state.svelte';
   import { nearestByTime, type TrackPoint, type Trip } from '../lib/trips';
-  import { convSpeed, fmtAlt, fmtSpeed, fmtTime, speedUnit } from '../lib/units';
+  import { convSpeed, fmtAlt, fmtDist, fmtSpeed, fmtTime, speedUnit } from '../lib/units';
+  import { playback } from '../lib/playback.svelte';
 
   let { dark }: { dark: boolean } = $props();
 
@@ -50,40 +51,42 @@
    */
   function trackGeoJson(trips: Trip[]): GeoJSON.FeatureCollection {
     const features: GeoJSON.Feature[] = [];
-    for (const t of trips) {
-      const pts = t.points;
-      let run: number[][] = [];
-      let band = -1;
-      const flush = () => {
-        if (run.length > 1) {
-          features.push({
-            type: 'Feature',
-            properties: { trip: t.id, speed: band * BAND + BAND / 2 },
-            geometry: { type: 'LineString', coordinates: run },
-          });
-        }
-      };
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        const prev = pts[i - 1];
-        if (prev && p.time - prev.time > 60_000) {
-          // don't bridge gaps in the recording
-          flush();
-          run = [];
-          band = -1;
-        }
-        const b = Math.floor((p.speed ?? 0) / BAND);
-        if (band === -1) band = b;
-        run.push([p.lon, p.lat]);
-        if (b !== band) {
-          flush();
-          run = [[p.lon, p.lat]];
-          band = b;
-        }
-      }
-      flush();
-    }
+    for (const t of trips) runs(t.points, t.points.length, t.id, features);
     return { type: 'FeatureCollection', features };
+  }
+
+  /** Append speed-banded runs for points[0..count) to `features`. */
+  function runs(pts: TrackPoint[], count: number, tripId: number, features: GeoJSON.Feature[]) {
+    let run: number[][] = [];
+    let band = -1;
+    const flush = () => {
+      if (run.length > 1) {
+        features.push({
+          type: 'Feature',
+          properties: { trip: tripId, speed: band * BAND + BAND / 2 },
+          geometry: { type: 'LineString', coordinates: run },
+        });
+      }
+    };
+    for (let i = 0; i < count; i++) {
+      const p = pts[i];
+      const prev = pts[i - 1];
+      if (prev && p.time - prev.time > 60_000) {
+        // don't bridge gaps in the recording
+        flush();
+        run = [];
+        band = -1;
+      }
+      const b = Math.floor((p.speed ?? 0) / BAND);
+      if (band === -1) band = b;
+      run.push([p.lon, p.lat]);
+      if (b !== band) {
+        flush();
+        run = [[p.lon, p.lat]];
+        band = b;
+      }
+    }
+    flush();
   }
 
   function endpointsGeoJson(trips: Trip[]): GeoJSON.FeatureCollection {
@@ -107,6 +110,8 @@
     map.addSource('track', { type: 'geojson', data: trackGeoJson(app.visibleTrips), tolerance: 0 });
     map.addSource('ends', { type: 'geojson', data: endpointsGeoJson(app.visibleTrips) });
     map.addSource('hover', { type: 'geojson', data: empty });
+    map.addSource('played', { type: 'geojson', data: empty, tolerance: 0 });
+    map.addSource('played-tip', { type: 'geojson', data: empty, tolerance: 0 });
     map.addLayer({
       id: 'track-casing',
       type: 'line',
@@ -121,6 +126,27 @@
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': speedColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 14, 5] },
     });
+    // the part already driven during playback, drawn over the dimmed full track
+    for (const src of ['played', 'played-tip']) {
+      map.addLayer({
+        id: `${src}-casing`,
+        type: 'line',
+        source: src,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': casing, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 5, 14, 11] },
+      });
+      map.addLayer({
+        id: `${src}-line`,
+        type: 'line',
+        source: src,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': src === 'played' ? speedColor() : ['coalesce', ['get', 'color'], ramp[ramp.length - 1]],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 14, 7],
+        },
+      });
+    }
+    lastPlayedIndex = -1;
     map.addLayer({
       id: 'ends',
       type: 'circle',
@@ -253,7 +279,29 @@
     });
     m.on('click', 'track-line', (e) => {
       const id = e.features?.[0]?.properties?.trip as number | undefined;
-      if (id !== undefined && app.selected !== id) app.select(id);
+      if (id === undefined) return;
+      if (app.activeTrip?.id === id) {
+        // jump the playhead to the clicked spot
+        const trip = app.activeTrip;
+        const { lng, lat } = e.lngLat;
+        const k = Math.cos((lat * Math.PI) / 180);
+        let best = 0;
+        let bestD = Infinity;
+        trip.points.forEach((p, i) => {
+          const d = (p.lat - lat) ** 2 + ((p.lon - lng) * k) ** 2;
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        });
+        playback.seek(trip.points[best].time);
+      } else {
+        app.select(id);
+      }
+    });
+    // dragging the map yourself turns off follow mode
+    m.on('dragstart', (e) => {
+      if ((e as { originalEvent?: Event }).originalEvent && playback.follow && playback.time !== null) playback.setFollow(false);
     });
   });
 
@@ -275,6 +323,7 @@
     const expr = speedColor();
     if (!map || !loaded) return;
     map.setPaintProperty('track-line', 'line-color', expr);
+    map.setPaintProperty('played-line', 'line-color', expr);
   });
 
   // re-fit when asked
@@ -288,6 +337,100 @@
     const t = app.hoverTime;
     showHover(t === null ? null : pointAtTime(t));
   });
+
+  // ---------------------------------------------------------------------------
+  // Playback: vehicle marker, driven-so-far overlay, follow camera
+
+  let lastPlayedIndex = -1;
+  let vehicle: maplibregl.Marker | null = null;
+  let vehicleEl: HTMLDivElement | null = null;
+  const sample = $derived(playback.sample);
+  const exploring = $derived(sample !== null);
+
+  function makeVehicle() {
+    vehicleEl = document.createElement('div');
+    vehicleEl.className = 'vehicle';
+    vehicleEl.innerHTML =
+      '<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--accent)" stroke="white" stroke-width="2.5"/><path d="M16 7.5 22.5 23 16 19.5 9.5 23z" fill="white"/></svg>';
+    return new maplibregl.Marker({ element: vehicleEl, rotationAlignment: 'map', pitchAlignment: 'map' });
+  }
+
+  // dim the full track while exploring so the driven part stands out
+  $effect(() => {
+    const on = exploring;
+    if (!map || !loaded) return;
+    map.setPaintProperty('track-line', 'line-opacity', on ? 0.3 : 1);
+    map.setPaintProperty('track-casing', 'line-opacity', on ? 0.5 : 1);
+  });
+
+  $effect(() => {
+    const s = sample;
+    const trip = playback.trip;
+    if (!map || !loaded) return;
+    if (!s || !trip) {
+      vehicle?.remove();
+      vehicle = null;
+      (map.getSource('played') as GeoJSONSource).setData(empty);
+      (map.getSource('played-tip') as GeoJSONSource).setData(empty);
+      lastPlayedIndex = -1;
+      return;
+    }
+    // complete segments only change when we pass a recorded point
+    if (s.index !== lastPlayedIndex) {
+      lastPlayedIndex = s.index;
+      const features: GeoJSON.Feature[] = [];
+      runs(trip.points, s.index + 1, trip.id, features);
+      (map.getSource('played') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+    }
+    // the partial segment from the last point to the car, every frame
+    const a = trip.points[s.index];
+    const next = trip.points[s.index + 1];
+    const tip: GeoJSON.FeatureCollection =
+      next && next.time - a.time <= 60_000
+        ? {
+            type: 'FeatureCollection',
+            features: [{ type: 'Feature', properties: { speed: s.speed ?? 0 }, geometry: { type: 'LineString', coordinates: [[a.lon, a.lat], [s.lon, s.lat]] } }],
+          }
+        : empty;
+    (map.getSource('played-tip') as GeoJSONSource).setData(tip);
+    map.setPaintProperty('played-tip-line', 'line-color', speedColorFor(s.speed ?? 0));
+
+    vehicle ??= makeVehicle().setLngLat([s.lon, s.lat]).addTo(map);
+    vehicle.setLngLat([s.lon, s.lat]).setRotation(s.heading);
+
+    if (playback.follow) {
+      const pt = map.project([s.lon, s.lat]);
+      const { clientWidth: w, clientHeight: h } = container;
+      // only move the camera if the car nears the edge (smooth) or when following tightly while playing
+      if (playback.playing) map.jumpTo({ center: [s.lon, s.lat] });
+      else if (pt.x < w * 0.15 || pt.x > w * 0.85 || pt.y < h * 0.15 || pt.y > h * 0.85) map.easeTo({ center: [s.lon, s.lat], duration: 300 });
+    }
+  });
+
+  /** Same ramp as the expression, evaluated in JS for the single tip segment. */
+  function speedColorFor(v: number): string {
+    const f = Math.min(1, Math.max(0, v / speedMax)) * (ramp.length - 1);
+    const i = Math.min(ramp.length - 2, Math.floor(f));
+    const mix = (a: string, b: string, t: number) => {
+      const pa = [1, 3, 5].map((k) => parseInt(a.slice(k, k + 2), 16));
+      const pb = [1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16));
+      return '#' + pa.map((x, j) => Math.round(x + (pb[j] - x) * t).toString(16).padStart(2, '0')).join('');
+    };
+    return mix(ramp[i], ramp[i + 1], f - i);
+  }
+
+  // zoom in a bit when playback starts from the overview
+  let wasPlaying = false;
+  $effect(() => {
+    const p = playback.playing;
+    if (p && !wasPlaying && map && playback.follow && map.getZoom() < 14.5 && sample) {
+      map.easeTo({ center: [sample.lon, sample.lat], zoom: 15, duration: 700 });
+    }
+    wasPlaying = p;
+  });
+
+  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const compass = (deg: number) => COMPASS[Math.round(deg / 45) % 8];
 
   // style switching
   let currentStyle: StyleId | null = null;
@@ -318,6 +461,22 @@
       <div class="ticks tabular">
         <span>0</span><span>{Math.round(convSpeed(speedMax / 2, app.units))}</span><span>{Math.round(convSpeed(speedMax, app.units))} {speedUnit(app.units)}</span>
       </div>
+    </div>
+  {/if}
+
+  {#if sample}
+    <div class="hud" aria-live="off">
+      <div class="hud-speed">
+        <span class="big tabular">{sample.speed === undefined ? '–' : Math.round(convSpeed(sample.speed, app.units))}</span>
+        <span class="unit">{speedUnit(app.units)}</span>
+      </div>
+      <dl>
+        <div><dt>Heading</dt><dd class="tabular"><span class="needle" style="transform: rotate({sample.heading}deg)">↑</span> {compass(sample.heading)}</dd></div>
+        {#if sample.alt !== undefined}<div><dt>Altitude</dt><dd class="tabular">{fmtAlt(sample.alt, app.units)}</dd></div>{/if}
+        <div><dt>Distance</dt><dd class="tabular">{fmtDist(sample.distance, app.units)}</dd></div>
+        <div><dt>Time</dt><dd class="tabular">{fmtTime(sample.time)}</dd></div>
+      </dl>
+      <button class="hud-close" onclick={() => playback.stop()} aria-label="Exit trip replay" title="Exit replay"><span aria-hidden="true">×</span></button>
     </div>
   {/if}
 
@@ -363,6 +522,97 @@
   .ticks {
     display: flex;
     justify-content: space-between;
+  }
+  .hud {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 8px 34px 8px 14px;
+    z-index: 2;
+  }
+  .hud-speed {
+    display: grid;
+    justify-items: center;
+    line-height: 1;
+    min-width: 54px;
+  }
+  .big {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .unit {
+    font-size: 11px;
+    color: var(--ink-2);
+    margin-top: 2px;
+  }
+  .hud dl {
+    display: flex;
+    gap: 14px;
+    margin: 0;
+  }
+  .hud dt {
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .hud dd {
+    margin: 0;
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .needle {
+    display: inline-block;
+    color: var(--accent);
+  }
+  .hud-close {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .hud-close:hover {
+    background: var(--surface-2);
+  }
+  :global(.vehicle) {
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+    cursor: default;
+  }
+  @media (max-width: 640px) {
+    .hud {
+      top: auto;
+      bottom: 36px;
+      left: 10px;
+      right: 10px;
+      transform: none;
+      gap: 10px;
+    }
+    .hud dl {
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hud dl div:last-child {
+      display: none;
+    }
+    .legend {
+      display: none;
+    }
   }
   .styles {
     position: absolute;

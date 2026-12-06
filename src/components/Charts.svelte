@@ -3,6 +3,7 @@
   import 'uplot/dist/uPlot.min.css';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/state.svelte';
+  import { playback } from '../lib/playback.svelte';
   import type { Trip } from '../lib/trips';
   import { altUnit, convAlt, convSpeed, fmtTime, speedUnit } from '../lib/units';
 
@@ -34,6 +35,34 @@
       ys.push(v === undefined || !Number.isFinite(v) ? null : v);
     });
     return [xs, ys];
+  }
+
+  /** Vertical line at the playback position; click to seek. */
+  function playheadPlugin(): uPlot.Plugin {
+    return {
+      hooks: {
+        init: (u) => {
+          u.over.style.cursor = 'pointer';
+          u.over.addEventListener('click', (e) => {
+            playback.seek(u.posToVal(e.offsetX, 'x') * 1000);
+          });
+        },
+        draw: (u) => {
+          const t = playback.time;
+          if (t === null) return;
+          const x = Math.round(u.valToPos(t / 1000, 'x', true));
+          const ctx = u.ctx;
+          ctx.save();
+          ctx.strokeStyle = css('--ink');
+          ctx.lineWidth = 2 * devicePixelRatio;
+          ctx.beginPath();
+          ctx.moveTo(x, u.bbox.top);
+          ctx.lineTo(x, u.bbox.top + u.bbox.height);
+          ctx.stroke();
+          ctx.restore();
+        },
+      },
+    };
   }
 
   function tooltipPlugin(unit: string, digits: number): uPlot.Plugin {
@@ -112,7 +141,7 @@
         { ...axisCommon, space: 70 },
         { ...axisCommon, size: 44, values: (_u, vals) => vals.map((v) => Math.round(v).toLocaleString()), label: unit, labelSize: 14, labelFont: '11px system-ui' },
       ],
-      plugins: [tooltipPlugin(unit, digits)],
+      plugins: [tooltipPlugin(unit, digits), playheadPlugin()],
       hooks: {
         setCursor: [
           (u) => {
@@ -165,6 +194,12 @@
       return;
     }
     c.setCursor({ left: c.valToPos(t / 1000, 'x'), top: 10 });
+  });
+
+  // repaint the playhead
+  $effect(() => {
+    void playback.time;
+    for (const c of charts) c.redraw(false, false);
   });
 
   const ro = new ResizeObserver(() => {

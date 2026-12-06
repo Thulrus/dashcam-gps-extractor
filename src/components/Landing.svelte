@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import PrivacyDetails from './PrivacyDetails.svelte';
   import { app, filesFromInput } from '../lib/state.svelte';
   import { REPO_URL, SUPPORTED } from '../lib/meta';
 
@@ -37,16 +38,21 @@
       <input bind:this={folderInput} type="file" webkitdirectory class="visually-hidden" onchange={onPick} />
     </div>
 
-    <p class="privacy"><Icon name="lock" size={14} /> Your videos never leave your computer. Everything runs in your browser, and nothing is uploaded.</p>
+    <p class="privacy"><Icon name="shield" size={16} /> <span><strong>Your videos never leave your computer.</strong> Everything runs in your browser, and nothing is uploaded.</span></p>
   </div>
 
   <section class="info">
+    <div class="private-card">
+      <h2><Icon name="shield" size={16} /> Private by design</h2>
+      <PrivacyDetails />
+    </div>
     <div>
       <h2>How it works</h2>
       <ol>
         <li>Many dashcams hide a GPS log inside each video file, encrypted or in a format of their own.</li>
         <li>This tool reads only those small metadata blocks, so even hours of 4K footage take seconds.</li>
         <li>Clips are stitched into trips, and duplicates from front and rear cameras are removed.</li>
+        <li>Replay any trip on the map and scrub through it second by second.</li>
       </ol>
     </div>
     <div>
@@ -149,10 +155,37 @@
   .privacy {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     color: var(--ink-2);
-    font-size: 13px;
+    font-size: 14px;
     margin: 0;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--good) 9%, transparent);
+    border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
+    text-align: left;
+  }
+  .privacy :global(svg) {
+    color: var(--good);
+    flex: none;
+  }
+  .privacy strong {
+    color: var(--ink);
+  }
+  .private-card {
+    grid-column: 1 / -1;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .private-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .private-card h2 :global(svg) {
+    color: var(--good);
   }
   .info {
     max-width: 880px;

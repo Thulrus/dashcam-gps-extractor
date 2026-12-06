@@ -30,7 +30,7 @@
 <div class="menu" bind:this={root}>
   <button class="btn primary" aria-haspopup="menu" aria-expanded={open} disabled={!app.trips.length}
     onclick={() => (open = !open)}>
-    <Icon name="download" /> Export <Icon name="chevron" size={14} />
+    <Icon name="download" /> <span class="label">Export</span> <span class="label"><Icon name="chevron" size={14} /></span>
   </button>
   {#if open}
     <div class="pop" role="menu">
@@ -48,6 +48,17 @@
 <style>
   .menu {
     position: relative;
+  }
+  .label {
+    display: inline-flex;
+  }
+  @media (max-width: 640px) {
+    .label {
+      display: none;
+    }
+    .menu .btn {
+      padding: 0 10px;
+    }
   }
   .btn:disabled {
     opacity: 0.5;

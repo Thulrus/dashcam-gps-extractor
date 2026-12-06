@@ -1,7 +1,7 @@
 <script lang="ts">
   type Name =
     | 'upload' | 'folder' | 'download' | 'sun' | 'moon' | 'monitor' | 'route' | 'clock'
-    | 'gauge' | 'mountain' | 'film' | 'check' | 'alert' | 'x' | 'plus' | 'lock' | 'chevron' | 'map' | 'github';
+    | 'gauge' | 'mountain' | 'film' | 'check' | 'alert' | 'x' | 'plus' | 'lock' | 'chevron' | 'map' | 'github' | 'play' | 'pause' | 'crosshair' | 'shield';
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -43,6 +43,14 @@
     <path d="m6 9 6 6 6-6" />
   {:else if name === 'map'}
     <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14m6-12v14" />
+  {:else if name === 'play'}
+    <path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none" />
+  {:else if name === 'pause'}
+    <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none" /><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'crosshair'}
+    <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+  {:else if name === 'shield'}
+    <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" /><path d="m9 12 2.2 2.2L15.5 10" />
   {:else if name === 'github'}
     <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
   {/if}

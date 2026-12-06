@@ -38,6 +38,8 @@ class AppState {
   hoverTime = $state<number | null>(null);
   units = $state<UnitSystem>((localStorage.getItem(UNITS_KEY) as UnitSystem) || defaultUnits());
   theme = $state<Theme>((localStorage.getItem(THEME_KEY) as Theme) || 'system');
+  /** The loaded files are the built-in sample footage. */
+  sample = $state(false);
   /** Bumped whenever the map should re-fit to the current selection. */
   fitToken = $state(0);
 
@@ -155,6 +157,7 @@ class AppState {
     this.clips = [];
     this.selected = null;
     this.hoverTime = null;
+    this.sample = false;
   }
 }
 

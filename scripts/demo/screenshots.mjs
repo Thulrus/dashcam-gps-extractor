@@ -2,21 +2,22 @@
  * Screenshots for the README and the share image, taken from the synthetic demo
  * footage (never real footage).
  *
- *   node scripts/demo/make-footage.ts demo
+ *   node scripts/demo/make-footage.ts            # public/sample
  *   npm run build && npx vite preview --port 4789
- *   npm i --no-save playwright && node scripts/demo/screenshots.mjs demo
+ *   npm i --no-save playwright && node scripts/demo/screenshots.mjs
+
+ * It loads the footage through the landing page's "Try it with sample footage"
+ * button, so it also checks that the button works.
  *
  * Uses Google Chrome rather than Playwright's Chromium, which can't play H.264.
  * Set CHROME=/path/to/chrome if it isn't found.
  */
 import { chromium } from 'playwright';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const DEMO = resolve(process.argv[2] ?? 'demo');
-const OUT = resolve(process.argv[3] ?? 'public/screenshots');
+const OUT = resolve(process.argv[2] ?? 'public/screenshots');
 const URL = process.env.URL ?? 'http://localhost:4789/';
-const files = readdirSync(DEMO).filter((f) => f.endsWith('.ts')).map((f) => `${DEMO}/${f}`);
 
 const browser = await chromium.launch({
   ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
@@ -35,16 +36,15 @@ async function open({ width = 1440, height = 900, theme = 'light', scale = 1.5 }
   return page;
 }
 
+/** Load the sample footage; the first trip opens by itself. */
 async function load(page) {
-  await page.locator('input[type=file][multiple]').first().setInputFiles(files);
-  await page.getByText('10:24:30 AM').waitFor();
+  await page.getByRole('button', { name: 'Try it with sample footage' }).click();
+  await page.getByRole('button', { name: /All trips/ }).waitFor({ timeout: 60_000 });
   await page.waitForTimeout(2500); // map tiles
 }
 
-/** Open the bridge trip and move the playhead to `seconds` in. */
-async function openTrip(page, seconds) {
-  await page.getByText('10:24:30 AM').click();
-  await page.waitForTimeout(1500);
+/** Move the playhead `seconds` into the open trip. */
+async function seek(page, seconds) {
   for (let i = 0; i < Math.round(seconds / 30); i++) await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(3500); // video segment + tiles
 }
@@ -53,6 +53,8 @@ async function openTrip(page, seconds) {
 {
   const page = await open();
   await load(page);
+  await page.getByRole('button', { name: /All trips/ }).click();
+  await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/trips.png` });
   await page.close();
 }
@@ -61,7 +63,7 @@ async function openTrip(page, seconds) {
 {
   const page = await open();
   await load(page);
-  await openTrip(page, 120);
+  await seek(page, 120);
   await page.screenshot({ path: `${OUT}/trip.png` });
   // 3. Saving an event around the playhead
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -74,7 +76,7 @@ async function openTrip(page, seconds) {
 {
   const page = await open({ theme: 'dark' });
   await load(page);
-  await openTrip(page, 300);
+  await seek(page, 300);
   await page.getByRole('button', { name: 'Rear', exact: true }).click();
   await page.getByRole('button', { name: 'Follow' }).click();
   await page.waitForTimeout(3500);

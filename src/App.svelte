@@ -79,6 +79,9 @@
         <span class="logo"><Icon name="route" size={18} /></span>
         <span class="title hide-sm">Dashcam GPS Extractor</span>
         <PrivacyBadge />
+        {#if app.sample}
+          <span class="sample-tag" title="Generated demo footage and a made-up drive. Start over to use your own videos.">Sample footage</span>
+        {/if}
       </div>
       <div class="tools">
         <div class="segmented" role="group" aria-label="Units">
@@ -344,6 +347,15 @@
     color: var(--ink);
     font-weight: 600;
     margin: 8px 0 0;
+  }
+  .sample-tag {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    white-space: nowrap;
   }
   .toast {
     position: fixed;

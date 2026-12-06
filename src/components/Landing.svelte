@@ -3,6 +3,8 @@
   import PrivacyDetails from './PrivacyDetails.svelte';
   import { app, filesFromInput } from '../lib/state.svelte';
   import { REPO_URL, SUPPORTED } from '../lib/meta';
+  import { sample } from '../lib/sample.svelte';
+  import { onMount } from 'svelte';
 
   let fileInput: HTMLInputElement;
   let folderInput: HTMLInputElement;
@@ -12,6 +14,9 @@
     app.addFiles(filesFromInput(input.files));
     input.value = '';
   }
+
+  onMount(() => void sample.probe());
+  const mb = $derived(Math.max(1, Math.round(sample.bytes / 1e6)));
 </script>
 
 <main class="landing">
@@ -35,6 +40,21 @@
         <button class="btn primary" onclick={() => fileInput.click()}><Icon name="film" /> Choose videos</button>
         <button class="btn" onclick={() => folderInput.click()}><Icon name="folder" /> Choose a folder</button>
       </div>
+      {#if sample.bytes}
+        <div class="try">
+          {#if sample.loading}
+            <span class="try-progress" role="status">
+              Downloading sample footage… {Math.round(sample.progress * 100)}%
+              <progress max="1" value={sample.progress}></progress>
+            </span>
+          {:else}
+            <span>No footage handy?</span>
+            <button class="link" onclick={() => sample.load()}><Icon name="play" size={14} /> Try it with sample footage</button>
+            <span class="try-size">({mb} MB, a made-up drive over the Golden Gate Bridge)</span>
+          {/if}
+        </div>
+        {#if sample.error}<p class="try-error" role="alert">{sample.error}</p>{/if}
+      {/if}
       <input bind:this={fileInput} type="file" multiple accept=".ts,.mts,.m2ts,.mp4,.mov,.m4v,.avi,video/*" class="visually-hidden" onchange={onPick} />
       <input bind:this={folderInput} type="file" webkitdirectory class="visually-hidden" onchange={onPick} />
     </div>
@@ -153,6 +173,53 @@
     margin-top: 14px;
     flex-wrap: wrap;
     justify-content: center;
+  }
+  .try {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    width: min(100%, 460px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 6px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .try-size {
+    font-size: 12px;
+    flex-basis: 100%;
+  }
+  .try-progress {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .try-progress progress {
+    width: 220px;
+    accent-color: var(--accent);
+  }
+  .try-error {
+    margin: 6px 0 0;
+    color: var(--critical);
+    font-size: 13px;
   }
   .privacy {
     display: inline-flex;

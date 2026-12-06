@@ -1,8 +1,9 @@
 /**
  * Generate synthetic dashcam footage for screenshots and demos.
  *
- *   node scripts/demo/make-footage.ts [outDir=demo]
+ *   node scripts/demo/make-footage.ts [outDir=public/sample]
  *
+ * The default output is the sample footage the app offers on its landing page.
  * Needs ffmpeg (with libx264 and drawtext). The video is a computer-drawn road,
  * and the GPS track follows public roads around the Golden Gate Bridge
  * (routes.json), encoded as encrypted LigoGPS records inside MPEG-TS, just like
@@ -25,7 +26,7 @@ import {
 } from '../../test/fixtures/builders.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const OUT = process.argv[2] ?? 'demo';
+const OUT = process.argv[2] ?? 'public/sample';
 const CLIP_SECONDS = 60;
 /** Camera clock in file names is local time (UTC-7); GPS time is UTC. */
 const TZ_OFFSET_MS = -7 * 3600e3;
@@ -159,7 +160,7 @@ function roadLoop(dir: 1 | -1, file: string) {
   const b = ch(215, 238, 108, [90, 120], [80, 125], 25, 225);
   // 0.6 s at 20 m/s moves the 12 m dash pattern exactly once, so it loops cleanly
   ffmpeg('-f', 'lavfi', '-i', `color=black:s=1280x720:r=25:d=0.6,format=gbrp,geq=r='${r}':g='${g}':b='${b}',format=yuv420p`,
-    '-c:v', 'libx264', '-crf', '16', '-g', '15', file);
+    '-c:v', 'libx264', '-qp', '0', '-g', '15', file);
 }
 
 function ffmpeg(...args: string[]) {
@@ -171,10 +172,12 @@ const FONT = execFileSync('fc-match', ['-f', '%{file}', 'DejaVu Sans Mono:bold']
 function renderClip(loop: string, seconds: number, cameraClock: number, label: string, file: string) {
   const epoch = Math.round(cameraClock / 1000);
   const stamp = `%{pts\\:gmtime\\:${epoch}\\:%Y/%m/%d %H\\\\\\:%M\\\\\\:%S}`;
-  const text = `drawtext=fontfile=${FONT}:fontsize=22:fontcolor=white@0.9:x=24:y=694:text='DEMO ${label}   ${stamp}'`;
-  ffmpeg('-stream_loop', '-1', '-i', loop, '-t', String(seconds), '-vf', text,
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-bf', '0', '-g', '25', '-an',
-    '-f', 'mpegts', '-mpegts_pmt_start_pid', '0x1000', '-mpegts_start_pid', '0x100', file);
+  const text = `drawtext=fontfile=${FONT}:fontsize=16:fontcolor=white@0.9:x=18:y=521:text='DEMO ${label}   ${stamp}'`;
+  // Kept small because the app serves these as its sample footage: 540p at 15 fps
+  // (MPEG-TS packet overhead is per frame) with a keyframe every 4 s.
+  ffmpeg('-stream_loop', '-1', '-i', loop, '-t', String(seconds), '-vf', `scale=960:540,fps=15,${text}`,
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '32', '-bf', '0', '-g', '60', '-an',
+    '-f', 'mpegts', '-pat_period', '1', '-sdt_period', '10', '-pcr_period', '100', '-mpegts_pmt_start_pid', '0x1000', '-mpegts_start_pid', '0x100', file);
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +247,7 @@ const cams = [
 for (const cam of cams) roadLoop(cam.dir, join(tmp, `loop${cam.key}.mp4`));
 
 let counter = 0;
+const written: { name: string; size: number }[] = [];
 for (const trip of TRIPS) {
   const pts = track(trip);
   console.log(`${routes[trip.route].name}: ${pts.length} s, ${pts.length > 0 ? Math.max(...pts.map((p) => p.speed)) : 0} km/h max`);
@@ -255,10 +259,14 @@ for (const trip of TRIPS) {
       const raw = join(tmp, 'clip.ts');
       renderClip(join(tmp, `loop${cam.key}.mp4`), seconds, clock, cam.label, raw);
       const name = fileName(clock, cam.key);
-      writeFileSync(join(OUT, name), addGps(readFileSync(raw), chunk, counter));
+      const bytes = addGps(readFileSync(raw), chunk, counter);
+      writeFileSync(join(OUT, name), bytes);
+      written.push({ name, size: bytes.length });
       console.log(`  ${name}`);
     }
     counter += chunk.length;
   }
 }
 rmSync(tmp, { recursive: true });
+// the app's "Try it with sample footage" button reads this list
+writeFileSync(join(OUT, 'files.json'), JSON.stringify({ files: written }, null, 1) + '\n');

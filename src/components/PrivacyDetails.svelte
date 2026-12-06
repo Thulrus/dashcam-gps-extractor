@@ -8,7 +8,7 @@
     decodes them on your own computer. There is no server: this is a static web page.
   </li>
   <li>
-    <strong>The only thing downloaded is the map.</strong> Map images come from
+    <strong>The only other site it talks to is the map.</strong> Map images come from
     <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>. As with any online map,
     their server can see which area is on screen, but never your videos or GPS track.
   </li>

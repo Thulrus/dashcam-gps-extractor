@@ -3,6 +3,7 @@
 ### **[▶ Open the app: thulrus.github.io/dashcam-gps-extractor](https://thulrus.github.io/dashcam-gps-extractor/)**
 
 Free and private, and nothing to install. It runs in your browser, and your videos are never uploaded.
+No dashcam footage handy? Click **Try it with sample footage** on the page.
 
 **See where your dashcam has been, and find the moment you need.** Many dashcams quietly record a
 GPS track inside every video file. Drop in your videos (or the whole SD card) and this app pulls
@@ -69,7 +70,8 @@ Your video files never leave your device. The browser reads them from disk, and 
 locally in Web Workers. The site is static (GitHub Pages), so there is no server to upload to, and
 it uses no analytics, cookies or accounts.
 
-The only network traffic is map tiles from [OpenFreeMap](https://openfreemap.org). Like any web map,
+The only outside network traffic is map tiles from [OpenFreeMap](https://openfreemap.org). (The
+optional sample footage is downloaded from this site itself.) Like any web map,
 the tile server can see which area is being viewed. The production build ships a
 Content-Security-Policy that limits connections to the site itself and the tile server, so a bug or
 compromised dependency couldn't send your data anywhere else. You can confirm this in your browser's
@@ -131,17 +133,21 @@ DASHCAM_DIR=/path/to/your/videos npx vitest run test/exiftool-compare.test.ts
 
 Never commit real footage or tracks to this repo. The `.gitignore` is an allowlist to help with that.
 
-### Screenshots
+### Sample footage and screenshots
 
-The screenshots and the link-preview image (`public/og-image.png`) are made from generated demo
-footage: a drawn road, plus a GPS track along public roads near the Golden Gate Bridge, encoded as
-LigoGPS like a real camera would. To regenerate them (needs ffmpeg and Google Chrome):
+The app's sample footage (`public/sample/`), the screenshots and the link-preview image
+(`public/og-image.png`) are all generated: a drawn road, plus a GPS track along public roads near
+the Golden Gate Bridge, encoded as LigoGPS like a real camera would. To regenerate them (needs
+ffmpeg and Google Chrome):
 
 ```sh
-node scripts/demo/make-footage.ts demo          # writes demo/*.ts (git-ignored)
+node scripts/demo/make-footage.ts               # writes public/sample/
 npm run build && npx vite preview --port 4789 &
-npm i --no-save playwright && node scripts/demo/screenshots.mjs demo
+npm i --no-save playwright && node scripts/demo/screenshots.mjs
 ```
+
+The screenshot script loads the footage through the "Try it with sample footage" button, so it
+also checks that the button works.
 
 ## Credits and license
 

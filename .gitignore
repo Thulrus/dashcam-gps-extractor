@@ -1,0 +1,47 @@
+# ------------------------------------------------------------------
+# ALLOWLIST: everything is ignored unless explicitly re-included below.
+# This repo lives next to personal dashcam footage and GPS logs, so
+# new files must be opted in on purpose.
+# ------------------------------------------------------------------
+/*
+
+!/.gitignore
+!/.github/
+!/.vscode/
+/.vscode/*
+!/.vscode/extensions.json
+!/README.md
+!/LICENSE
+!/index.html
+!/package.json
+!/package-lock.json
+!/svelte.config.js
+!/tsconfig*.json
+!/vite.config.ts
+!/src/
+!/public/
+!/test/
+!/scripts/
+
+# Never commit media or GPS tracks anywhere, even inside allowed folders.
+# (Synthetic test fixtures are generated at test time, not stored.)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.m2ts
+*.mts
+*.avi
+*.gpx
+*.kml
+*.jpg
+*.jpeg
+*.hex
+*.bin
+# .ts is also TypeScript, so only block .ts files outside src/scripts/test
+/**/*.TS
+/public/**/*.ts
+
+node_modules/
+dist/
+.DS_Store

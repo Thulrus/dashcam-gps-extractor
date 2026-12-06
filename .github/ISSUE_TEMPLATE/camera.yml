@@ -1,0 +1,43 @@
+name: My dashcam isn't supported
+description: Help us add support for another dashcam
+labels: [camera-support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Please **don't attach your videos here**: they contain your location history.
+        A metadata dump (below) is usually enough, and you can check it before posting.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera brand and model
+      placeholder: e.g. Redtiger F7N, Viofo A229, unbranded "4K Dual Dash Cam"
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: Video file type
+      placeholder: e.g. .MP4, .TS, .MOV
+    validations:
+      required: true
+  - type: dropdown
+    id: gps
+    attributes:
+      label: Does the camera's own app or player show GPS / speed for these videos?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+  - type: textarea
+    id: exiftool
+    attributes:
+      label: ExifTool output (optional, very helpful)
+      description: |
+        If you have [ExifTool](https://exiftool.org), run `exiftool -ee -G3 -a yourvideo.mp4 | head -80` and paste the result.
+        You can replace coordinates with `xx` before posting.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?

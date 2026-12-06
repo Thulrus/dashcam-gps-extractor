@@ -1,0 +1,213 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+  import { app, filesFromInput } from '../lib/state.svelte';
+  import { REPO_URL, SUPPORTED } from '../lib/meta';
+
+  let fileInput: HTMLInputElement;
+  let folderInput: HTMLInputElement;
+
+  function onPick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    app.addFiles(filesFromInput(input.files));
+    input.value = '';
+  }
+</script>
+
+<main class="landing">
+  <div class="hero">
+    <div class="brand">
+      <span class="logo"><Icon name="route" size={22} /></span>
+      <span>Dashcam GPS Extractor</span>
+    </div>
+    <h1>See where your dashcam has been.</h1>
+    <p class="lede">
+      Drop in your dashcam videos to pull out the hidden GPS track. You get the route on a map,
+      speed and altitude charts, and a GPX, KML or CSV file to export.
+    </p>
+
+    <div class="drop" role="region" aria-label="Drop zone">
+      <Icon name="upload" size={28} />
+      <p class="drop-title">Drag video files or a whole SD-card folder here</p>
+      <p class="drop-sub">.TS, .MP4, .MOV — front and rear clips are merged automatically</p>
+      <div class="actions">
+        <button class="btn primary" onclick={() => fileInput.click()}><Icon name="film" /> Choose videos</button>
+        <button class="btn" onclick={() => folderInput.click()}><Icon name="folder" /> Choose a folder</button>
+      </div>
+      <input bind:this={fileInput} type="file" multiple accept=".ts,.mts,.m2ts,.mp4,.mov,.m4v,.avi,video/*" class="visually-hidden" onchange={onPick} />
+      <input bind:this={folderInput} type="file" webkitdirectory class="visually-hidden" onchange={onPick} />
+    </div>
+
+    <p class="privacy"><Icon name="lock" size={14} /> Your videos never leave your computer. Everything runs in your browser, and nothing is uploaded.</p>
+  </div>
+
+  <section class="info">
+    <div>
+      <h2>How it works</h2>
+      <ol>
+        <li>Many dashcams hide a GPS log inside each video file, encrypted or in a format of their own.</li>
+        <li>This tool reads only those small metadata blocks, so even hours of 4K footage take seconds.</li>
+        <li>Clips are stitched into trips, and duplicates from front and rear cameras are removed.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Supported cameras</h2>
+      <ul class="supported">
+        {#each SUPPORTED as s}
+          <li><strong>{s.format}</strong> <span>{s.brands}</span></li>
+        {/each}
+      </ul>
+      <p class="more">
+        Camera not working? <a href="{REPO_URL}/issues/new?template=camera.yml" target="_blank" rel="noopener">Tell us about it</a>
+        and we'll try to add it.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <a href={REPO_URL} target="_blank" rel="noopener"><Icon name="github" size={14} /> Source on GitHub</a>
+    <span>·</span>
+    <span>GPL-3.0 · decoders based on <a href="https://exiftool.org" target="_blank" rel="noopener">ExifTool</a></span>
+  </footer>
+</main>
+
+<style>
+  .landing {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 24px;
+    gap: 48px;
+  }
+  .hero {
+    max-width: 680px;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 40px);
+    letter-spacing: -0.02em;
+    margin-top: 8px;
+  }
+  .lede {
+    color: var(--ink-2);
+    font-size: 16px;
+    margin: 0;
+    max-width: 560px;
+  }
+  .drop {
+    margin-top: 12px;
+    width: 100%;
+    border: 2px dashed var(--border-strong);
+    border-radius: 16px;
+    background: var(--surface-1);
+    padding: 32px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+  }
+  .drop-title {
+    margin: 6px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .drop-sub {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .privacy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    font-size: 13px;
+    margin: 0;
+  }
+  .info {
+    max-width: 880px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 32px;
+  }
+  .info h2 {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .info ol {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--ink-2);
+    display: grid;
+    gap: 6px;
+  }
+  .supported {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .supported li {
+    display: grid;
+    gap: 1px;
+  }
+  .supported span {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .more {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  a {
+    color: var(--accent-ink);
+  }
+  footer {
+    margin-top: auto;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  footer a {
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+  }
+</style>

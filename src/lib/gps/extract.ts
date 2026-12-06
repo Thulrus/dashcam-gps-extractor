@@ -22,11 +22,12 @@ export async function extract(src: ByteSource, options: ExtractOptions = {}): Pr
   const ctx = newContext(options);
   const head = await src.read(0, 4096);
   let container: ExtractResult['container'] = 'unknown';
+  let duration: number | undefined;
 
   const packetSize = detectPacketSize(head);
   if (packetSize) {
     container = 'mpeg-ts';
-    await extractTs(ctx, src, packetSize);
+    duration = (await extractTs(ctx, src, packetSize)).duration;
   } else if (looksLikeMp4(head)) {
     container = 'mp4';
     await extractMp4(ctx, src);
@@ -39,6 +40,7 @@ export async function extract(src: ByteSource, options: ExtractOptions = {}): Pr
     formats: [...ctx.formats],
     container,
     warnings: [...ctx.warnings],
+    duration,
   };
 }
 
@@ -63,10 +65,15 @@ function scanBlock(ctx: DecodeContext, data: Uint8Array, fromTs: boolean): void 
 }
 
 async function extractTs(ctx: DecodeContext, src: ByteSource, packetSize: 188 | 192 | 204) {
-  await demuxTs(
+  return demuxTs(
     src,
     packetSize,
-    (pes) => scanBlock(ctx, pes.data, true),
+    (pes) => {
+      const before = ctx.points.length;
+      scanBlock(ctx, pes.data, true);
+      // stamp new fixes with their position in the video
+      if (pes.videoTime !== undefined) for (let i = before; i < ctx.points.length; i++) ctx.points[i].videoTime = pes.videoTime;
+    },
     ctx.options.onProgress,
     ctx.options.signal,
   );

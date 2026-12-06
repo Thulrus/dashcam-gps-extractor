@@ -11,6 +11,7 @@
   import { nearestByTime, type TrackPoint, type Trip } from '../lib/trips';
   import { convSpeed, fmtAlt, fmtDist, fmtSpeed, fmtTime, speedUnit } from '../lib/units';
   import { playback } from '../lib/playback.svelte';
+  import { clipAt } from '../lib/clips';
 
   let { dark }: { dark: boolean } = $props();
 
@@ -217,6 +218,11 @@
     line('', fmtTime(p.time));
     line('Speed', fmtSpeed(p.speed, app.units));
     if (p.alt !== undefined) line('Altitude', fmtAlt(p.alt, app.units));
+    const c = clipAt(app.clips, 'f', p.time) ?? app.clips.find((x) => p.time >= x.start && p.time < x.end);
+    if (c) {
+      const s = Math.max(0, (p.time - c.start) / 1000);
+      line('Video', `${app.files[c.file]?.name} @ ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+    }
     popup ??= new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'hover-pop' });
     popup.setLngLat([p.lon, p.lat]).setDOMContent(el).addTo(map);
   }
@@ -230,6 +236,9 @@
       attributionControl: { compact: true },
     });
     map = m;
+    const ro = new ResizeObserver(() => m.resize());
+    ro.observe(container);
+    m.once('remove', () => ro.disconnect());
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     m.addControl(new maplibregl.ScaleControl({ unit: app.units === 'metric' ? 'metric' : 'imperial' }), 'bottom-right');
     m.on('style.load', () => {

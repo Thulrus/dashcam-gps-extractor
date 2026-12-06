@@ -1,7 +1,8 @@
 <script lang="ts">
   type Name =
     | 'upload' | 'folder' | 'download' | 'sun' | 'moon' | 'monitor' | 'route' | 'clock'
-    | 'gauge' | 'mountain' | 'film' | 'check' | 'alert' | 'x' | 'plus' | 'lock' | 'chevron' | 'map' | 'github' | 'play' | 'pause' | 'crosshair' | 'shield';
+    | 'gauge' | 'mountain' | 'film' | 'check' | 'alert' | 'x' | 'plus' | 'lock' | 'chevron' | 'map' | 'github' | 'play' | 'pause' | 'crosshair' | 'shield'
+    | 'volume' | 'volume-off' | 'expand' | 'shrink' | 'scissors';
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -51,6 +52,16 @@
     <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
   {:else if name === 'shield'}
     <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" /><path d="m9 12 2.2 2.2L15.5 10" />
+  {:else if name === 'volume'}
+    <path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  {:else if name === 'volume-off'}
+    <path d="M4 9v6h4l5 4V5L8 9z" /><path d="m17 9 5 6m0-6-5 6" />
+  {:else if name === 'expand'}
+    <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+  {:else if name === 'shrink'}
+    <path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7" />
+  {:else if name === 'scissors'}
+    <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" />
   {:else if name === 'github'}
     <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
   {/if}

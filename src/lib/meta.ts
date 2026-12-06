@@ -4,6 +4,6 @@ export const REPO_URL = 'https://github.com/Thulrus/dashcam-gps-extractor';
 export const SUPPORTED: { format: string; brands: string }[] = [
   {
     format: 'LigoGPS (.ts, .mp4)',
-    brands: 'Many budget 4K dashcams: Redtiger, Rexing, Kenwood, BlueSkySea, Yada, GKU, and lots of unbranded or rebranded models',
+    brands: 'Many budget 4K dashcams: CoolCrazy, Redtiger, Rexing, Kenwood, BlueSkySea, Yada, GKU, and lots of unbranded or rebranded models',
   },
 ];

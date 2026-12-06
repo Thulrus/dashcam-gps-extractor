@@ -22,8 +22,9 @@
     </div>
     <h1>See where your dashcam has been.</h1>
     <p class="lede">
-      Drop in your dashcam videos to pull out the hidden GPS track. You get the route on a map,
-      speed and altitude charts, and a GPX, KML or CSV file to export.
+      Drop in your dashcam videos to pull out the hidden GPS track. You get the route on a map
+      beside the video, so you can click where something happened and see it, then save just
+      that moment, or the whole track as GPX, KML or CSV.
     </p>
 
     <div class="drop" role="region" aria-label="Drop zone">
@@ -52,7 +53,8 @@
         <li>Many dashcams hide a GPS log inside each video file, encrypted or in a format of their own.</li>
         <li>This tool reads only those small metadata blocks, so even hours of 4K footage take seconds.</li>
         <li>Clips are stitched into trips, and duplicates from front and rear cameras are removed.</li>
-        <li>Replay any trip on the map and scrub through it second by second.</li>
+        <li>Watch the video next to the map: click a spot on the route and the footage jumps there.</li>
+        <li>Save the moment you need as one MP4 or the original file, even across clips, with no quality loss.</li>
       </ol>
     </div>
     <div>

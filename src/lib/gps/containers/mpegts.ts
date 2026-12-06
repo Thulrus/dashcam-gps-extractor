@@ -32,6 +32,40 @@ export interface PesPayload {
   streamType: number | undefined;
   streamId: number;
   data: Uint8Array;
+  /** Seconds into the video (from video PTS) when this PES started, if known. */
+  videoTime?: number;
+}
+
+export interface TsInfo {
+  /** First and last video PTS (90 kHz), if a video stream was found. */
+  firstVideoPts?: number;
+  lastVideoPts?: number;
+  /** Video duration in seconds (last - first PTS, plus one frame). */
+  duration?: number;
+}
+
+const VIDEO_TYPES = new Set([0x01, 0x02, 0x10, 0x1b, 0x24, 0xea]);
+
+/** Read a 33-bit PTS from a PES header at `pos` (start code), or undefined. */
+export function readPts(b: Uint8Array, pos: number): number | undefined {
+  if (pos + 14 > b.length || b[pos] !== 0 || b[pos + 1] !== 0 || b[pos + 2] !== 1) return undefined;
+  if ((b[pos + 6] & 0xc0) !== 0x80 || !(b[pos + 7] & 0x80)) return undefined;
+  const p = pos + 9;
+  return (
+    ((b[p] >> 1) & 0x07) * 2 ** 30 +
+    (b[p + 1] << 22) +
+    ((b[p + 2] >> 1) << 15) +
+    (b[p + 3] << 7) +
+    (b[p + 4] >> 1)
+  );
+}
+
+/** Payload start offset of a 188-byte packet, or -1 if it carries no payload. */
+export function payloadOffset(pkt: Uint8Array): number {
+  const afc = (pkt[3] >> 4) & 3;
+  if (!(afc & 1)) return -1;
+  const pos = afc & 2 ? 5 + pkt[4] : 4;
+  return pos < 188 ? pos : -1;
 }
 
 /** Detect packet size from sync bytes. Returns 0 if not a transport stream. */
@@ -48,6 +82,7 @@ interface PidBuffer {
   parts: Uint8Array[];
   length: number;
   streamId: number;
+  videoTime?: number;
 }
 
 /**
@@ -60,7 +95,10 @@ export async function demuxTs(
   onPes: (p: PesPayload) => void,
   progress?: (fraction: number) => void,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<TsInfo> {
+  const info: TsInfo = {};
+  let lastPts: number | undefined;
+  let videoPid = -1;
   const prefix = packetSize === 192 ? 4 : 0;
   const pmtPids = new Set<number>();
   const streamTypes = new Map<number, number>();
@@ -71,7 +109,7 @@ export async function demuxTs(
     buffers.delete(pid);
     if (!b || b.length === 0) return;
     const data = b.parts.length === 1 ? b.parts[0] : b.parts.reduce(concat);
-    onPes({ pid, streamType: streamTypes.get(pid), streamId: b.streamId, data });
+    onPes({ pid, streamType: streamTypes.get(pid), streamId: b.streamId, data, videoTime: b.videoTime });
   };
 
   const parsePsi = (pkt: Uint8Array, pos: number, pid: number) => {
@@ -107,7 +145,21 @@ export async function demuxTs(
     const pid = ((pkt[1] & 0x1f) << 8) | pkt[2];
     if (pid === 0x1fff) return;
     const type = streamTypes.get(pid);
-    if (type !== undefined && AV_STREAM_TYPES.has(type)) return;
+    if (type !== undefined && AV_STREAM_TYPES.has(type)) {
+      // track video timestamps (cheap: only packets that start a PES)
+      if (pusi && VIDEO_TYPES.has(type) && (videoPid === -1 || videoPid === pid)) {
+        const at = payloadOffset(pkt);
+        const pts = at < 0 ? undefined : readPts(pkt, at);
+        if (pts !== undefined) {
+          videoPid = pid;
+          info.firstVideoPts ??= pts;
+          lastPts = pts;
+          // PTS is presentation order; keep the max for duration
+          if (info.lastVideoPts === undefined || pts > info.lastVideoPts) info.lastVideoPts = pts;
+        }
+      }
+      return;
+    }
     const afc = (pkt[3] >> 4) & 3;
     if (!(afc & 1)) return;
     let pos = 4;
@@ -130,7 +182,9 @@ export async function demuxTs(
         if (pos > pkt.length) return;
       }
       const chunk = pkt.slice(pos);
-      buffers.set(pid, { parts: [chunk], length: chunk.length, streamId });
+      const videoTime =
+        lastPts !== undefined && info.firstVideoPts !== undefined ? (lastPts - info.firstVideoPts) / 90000 : undefined;
+      buffers.set(pid, { parts: [chunk], length: chunk.length, streamId, videoTime });
     } else {
       const b = buffers.get(pid);
       if (!b) return;
@@ -166,4 +220,8 @@ export async function demuxTs(
     progress?.(Math.min(1, (offset + CHUNK) / src.size));
   }
   for (const pid of [...buffers.keys()]) flush(pid);
+  if (info.firstVideoPts !== undefined && info.lastVideoPts !== undefined) {
+    info.duration = (info.lastVideoPts - info.firstVideoPts) / 90000 + 1 / 30;
+  }
+  return info;
 }

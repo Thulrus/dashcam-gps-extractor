@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "maplibre-gl": "^6.21.0",
+    "mux.js": "^6.3.0",
     "uplot": "^1.6.32"
   },
   "description": "Extract the GPS track from dashcam videos and view it on a map. Runs entirely in the browser.",

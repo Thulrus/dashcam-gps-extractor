@@ -15,6 +15,7 @@ const CSP = [
   "worker-src 'self' blob:",
   `connect-src 'self' ${TILES}`,
   `img-src 'self' data: blob: ${TILES}`,
+  "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "object-src 'none'",

@@ -1,4 +1,5 @@
 import { ExtractPool } from './pool';
+import { buildClips, type Clip, type FileTiming } from './clips';
 import { buildTrips, type TrackPoint, type Trip } from './trips';
 import { defaultUnits, type UnitSystem } from './units';
 
@@ -17,6 +18,9 @@ export interface LoadedFile {
   formats: string[];
   warnings: string[];
   error?: string;
+  container?: string;
+  /** Video length in seconds, if known. */
+  duration?: number;
 }
 
 const UNITS_KEY = 'dgps.units';
@@ -26,6 +30,8 @@ export type Theme = 'system' | 'light' | 'dark';
 class AppState {
   files = $state<LoadedFile[]>([]);
   trips = $state.raw<Trip[]>([]);
+  /** Every video file placed on the GPS timeline. */
+  clips = $state.raw<Clip[]>([]);
   /** Selected trip id, or null for "all trips". */
   selected = $state<number | null>(null);
   /** Time under the cursor in the charts or map (ms). */
@@ -36,6 +42,9 @@ class AppState {
   fitToken = $state(0);
 
   private points: TrackPoint[][] = [];
+  private timings: (FileTiming | undefined)[] = [];
+  /** The File objects themselves (kept out of reactive state). */
+  private blobs: File[] = [];
   private pool: ExtractPool | null = null;
   private rebuildTimer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
@@ -57,6 +66,10 @@ class AppState {
   }
   get visibleTrips(): Trip[] {
     return this.selected === null ? this.trips : this.trips.filter((t) => t.id === this.selected);
+  }
+  /** The original File for a loaded file index. */
+  fileAt(i: number): File | undefined {
+    return this.blobs[i];
   }
   get fileNames() {
     return this.files.map((f) => f.path || f.name);
@@ -88,6 +101,7 @@ class AppState {
     const gen = this.generation;
     for (const { file, path } of fresh) {
       const index = this.files.length;
+      this.blobs[index] = file;
       this.files.push({ name: file.name, path, size: file.size, status: 'queued', progress: 0, pointCount: 0, formats: [], warnings: [] });
       const rec = this.files[index];
       this.pool
@@ -103,7 +117,10 @@ class AppState {
           rec.pointCount = res.points.length;
           rec.status = res.points.length ? 'done' : 'nogps';
           rec.progress = 1;
+          rec.container = res.container;
+          rec.duration = res.duration;
           this.points[index] = res.points.map((p) => ({ ...p, file: index }));
+          this.timings[index] = { name: file.name, path, points: res.points, duration: res.duration, container: res.container };
           this.scheduleRebuild();
         })
         .catch((err: Error) => {
@@ -121,6 +138,7 @@ class AppState {
       this.rebuildTimer = null;
       const hadTrips = this.trips.length > 0;
       this.trips = buildTrips(this.points.flat().filter(Boolean));
+      this.clips = buildClips(this.timings);
       if (this.selected !== null && !this.trips.some((t) => t.id === this.selected)) this.selected = null;
       if (!hadTrips || !this.busy) this.fitToken++;
     }, 250);
@@ -131,7 +149,10 @@ class AppState {
     this.pool?.clear();
     this.files = [];
     this.points = [];
+    this.timings = [];
+    this.blobs = [];
     this.trips = [];
+    this.clips = [];
     this.selected = null;
     this.hoverTime = null;
   }

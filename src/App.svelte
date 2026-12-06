@@ -26,6 +26,9 @@
 
   const hasData = $derived(app.files.length > 0);
   const chartTrip = $derived(app.activeTrip);
+  let largeVideo = $state(false);
+  const tripHasVideo = $derived(!!chartTrip && app.clips.some((c) => c.end > chartTrip.start && c.start < chartTrip.end));
+  const showVideo = $derived(playback.video && tripHasVideo);
   $effect(() => {
     void app.activeTrip;
     playback.syncTrip();
@@ -101,12 +104,21 @@
     <div class="body">
       <div class="side"><Sidebar /></div>
       <main>
-        <div class="map">
-          {#await import('./components/MapView.svelte')}
-            <p class="hint">Loading map…</p>
-          {:then M}
-            <M.default {dark} />
-          {/await}
+        <div class="stage" class:with-video={showVideo} class:large-video={largeVideo}>
+          <div class="map">
+            {#await import('./components/MapView.svelte')}
+              <p class="hint">Loading map…</p>
+            {:then M}
+              <M.default {dark} />
+            {/await}
+          </div>
+          {#if showVideo && chartTrip}
+            <div class="video">
+              {#await import('./components/VideoPanel.svelte') then V}
+                <V.default trip={chartTrip} bind:large={largeVideo} />
+              {/await}
+            </div>
+          {/if}
         </div>
         {#if chartTrip}
           <PlaybackBar trip={chartTrip} {dark} />
@@ -198,8 +210,25 @@
     min-height: 0;
     min-width: 0;
   }
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .stage.with-video {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 46%);
+  }
+  .stage.with-video.large-video {
+    grid-template-columns: minmax(260px, 32%) minmax(0, 1fr);
+  }
   .map {
     min-height: 0;
+    min-width: 0;
+  }
+  .video {
+    min-height: 0;
+    min-width: 0;
+    border-left: 1px solid var(--border);
   }
   .bottom {
     background: var(--surface-1);
@@ -245,7 +274,21 @@
       order: 2;
     }
     main {
-      grid-template-rows: 55vh auto auto;
+      grid-template-rows: auto auto auto;
+    }
+    .stage,
+    .stage.with-video,
+    .stage.with-video.large-video {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 50vh;
+    }
+    .stage:not(.with-video) {
+      grid-template-rows: 55vh;
+    }
+    .video {
+      order: -1;
+      aspect-ratio: 16 / 10;
+      border-left: 0;
     }
   }
   .show-sm {

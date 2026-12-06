@@ -12,6 +12,8 @@ export interface GpsPoint {
   alt?: number;
   /** Raw accelerometer / G-sensor reading, units vary by camera. */
   accel?: [number, number, number];
+  /** Seconds into the video file where this fix was recorded, if known. */
+  videoTime?: number;
 }
 
 /** Result of decoding one file. */
@@ -22,6 +24,8 @@ export interface ExtractResult {
   /** Container type that was detected. */
   container: 'mpeg-ts' | 'mp4' | 'unknown';
   warnings: string[];
+  /** Video duration in seconds, if the container told us. */
+  duration?: number;
 }
 
 /** Options that change how ambiguous data is interpreted. */

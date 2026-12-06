@@ -1,17 +1,34 @@
 # Dashcam GPS Extractor
 
-**See where your dashcam has been.** Drop in your dashcam videos to pull out the GPS track hidden
-inside them. You get the route on a map, speed and altitude charts, and an export as GPX, KML,
-GeoJSON or CSV.
+**See where your dashcam has been, and find the moment you need.** Drop in your dashcam videos to
+pull out the GPS track hidden inside them. You get the route on a map next to the video, speed and
+altitude charts, and exports of both the track and the footage.
 
 **[Open the app →](https://thulrus.github.io/dashcam-gps-extractor/)**
 
 - **Private:** everything runs in your browser. Your videos are never uploaded anywhere.
 - **Fast:** it reads only the small metadata blocks, so a 10 GB SD card takes seconds.
 - **Handles a whole SD card:** drop the folder in. Clips become trips, and front/rear camera duplicates are merged.
-- **Replay trips:** play a drive back at 1–120× speed, scrub through it, and follow the car on the map
-  with a live readout of speed, heading, altitude and distance.
+- **Watch alongside the map:** the video plays in sync with the GPS. Click anywhere on the route,
+  the timeline or a chart and the video jumps there, across clip boundaries, front or rear camera.
+  The file name and position are always shown, so you know which clip you're looking at.
+- **Save an event:** mark a stretch (say 30 s around the moment) and save it as one MP4 or the
+  original `.ts`, even when it spans several clips. Nothing is re-encoded, so there's no quality loss.
+  The GPS track for that stretch can come along as a GPX.
+- **Replay trips:** play a drive back (map only at up to 120×, or with video at up to 8×), scrub
+  through it, and follow the car on the map with a live readout of speed, heading, altitude and distance.
 - **Exports:** GPX (Strava, Garmin…), KML (Google Earth), GeoJSON, CSV.
+
+### Finding an event
+
+1. Drop in the SD card folder and pick the trip.
+2. Click the place on the map where it happened (or drag the timeline). The video jumps there.
+3. Press play or nudge with the arrow keys until you find the moment.
+4. Click **Save event**, pick a range (±15 s around the playhead is the default) and save.
+
+Video playback needs a browser that supports Media Source Extensions with H.264 (Chrome, Edge,
+Firefox, Safari on Mac and iPad, iPhone with iOS 17.1+). H.265 footage plays where the browser
+and hardware can decode it; otherwise you can still save clips and events and open them in VLC.
 
 ### Keyboard shortcuts (while a trip is open)
 
@@ -20,6 +37,7 @@ GeoJSON or CSV.
 | <kbd>Space</kbd> | Play / pause |
 | <kbd>←</kbd> <kbd>→</kbd> | Step 5 s (<kbd>Shift</kbd>: 30 s, <kbd>Alt</kbd>: one GPS point) |
 | <kbd>Home</kbd> <kbd>End</kbd> | Jump to the start / end |
+| Click the video | Play / pause |
 
 ## Privacy
 
@@ -37,7 +55,7 @@ developer tools.
 
 | Format | Cameras | Files |
 | --- | --- | --- |
-| LigoGPS (encrypted, plain-text, JSON and cipher variants) | Many budget 4K dashcams: Redtiger, Rexing, Kenwood, BlueSkySea, Yada, GKU, and lots of unbranded or rebranded models | `.ts`, `.m2ts`, `.mp4`, `.mov` |
+| LigoGPS (encrypted, plain-text, JSON and cipher variants) | Many budget 4K dashcams: CoolCrazy, Redtiger, Rexing, Kenwood, BlueSkySea, Yada, GKU, and lots of unbranded or rebranded models | `.ts`, `.m2ts`, `.mp4`, `.mov` |
 
 More formats are on the way. If your camera records GPS but doesn't work here, please
 [open an issue](https://github.com/Thulrus/dashcam-gps-extractor/issues/new?template=camera.yml).
@@ -63,6 +81,16 @@ npm run build      # production build in dist/
 - `extract.ts`: detects the container and sends metadata blocks to the right decoder.
 
 In the app, decoding runs in a pool of Web Workers (`src/lib/pool.ts`).
+
+### How video works
+
+Browsers can't play MPEG-TS directly. `src/lib/video/tsplayer.ts` reads a window of the file
+around the playhead, repackages it as fragmented MP4 with [mux.js](https://github.com/videojs/mux.js)
+and feeds it to the `<video>` element through Media Source Extensions. Reads are cut at keyframes,
+so every segment can be decoded on its own. Each file is placed on the GPS timeline using the
+video timestamps of the GPS records inside it (`src/lib/clips.ts`), which lines video and map up to
+within a frame. "Save event" (`src/lib/video/export.ts`) finds the byte range for the chosen times
+and either copies it or repackages it as MP4.
 
 ### Tests
 

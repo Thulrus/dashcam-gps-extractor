@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { playback, RATES } from '../lib/playback.svelte';
+  import { playback } from '../lib/playback.svelte';
+  import { app } from '../lib/state.svelte';
+  import { eventRange } from '../lib/event.svelte';
   import { fmtTime } from '../lib/units';
   import type { Trip } from '../lib/trips';
 
@@ -12,6 +14,7 @@
   let resumeAfterScrub = false;
 
   const duration = $derived(trip.end - trip.start);
+  const hasVideo = $derived(app.clips.some((c) => c.end > trip.start && c.start < trip.end));
   const current = $derived(playback.time ?? trip.start);
 
   function clock(ms: number) {
@@ -81,6 +84,7 @@
     const el = e.target as HTMLElement;
     if (el.closest('input:not([type=range]), textarea, select, [contenteditable]')) return;
     const onRange = el instanceof HTMLInputElement && el.type === 'range';
+    if ((e.key === ' ' || e.key === 'k') && el.closest('button, a, summary, [role=menuitem]')) return;
     if (e.key === ' ' || e.key === 'k') {
       e.preventDefault();
       playback.toggle();
@@ -112,6 +116,9 @@
 
   <div class="scrub" bind:this={wrap}>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
+    {#if eventRange.range}
+      <div class="mark" style="left: {((eventRange.range.from - trip.start) / duration) * 100}%; width: {((eventRange.range.to - eventRange.range.from) / duration) * 100}%" aria-hidden="true"></div>
+    {/if}
     <div class="head" style="left: {(playback.time === null ? 0 : playback.fraction) * 100}%"></div>
     <input type="range" min={trip.start} max={trip.end} step="1000" value={current}
       aria-label="Trip position" aria-valuetext="{fmtTime(current)}, {clock(current - trip.start)} into the trip"
@@ -122,9 +129,16 @@
   <label class="rate">
     <span class="visually-hidden">Playback speed</span>
     <select value={playback.rate} onchange={(e) => playback.setRate(Number(e.currentTarget.value))} title="Playback speed">
-      {#each RATES as r}<option value={r}>{r}×</option>{/each}
+      {#each playback.rates as r}<option value={r}>{r}×</option>{/each}
     </select>
   </label>
+
+  {#if hasVideo}
+    <button class="btn ghost follow" aria-pressed={playback.video} onclick={() => playback.setVideo(!playback.video)}
+      title={playback.video ? 'Hide the video' : 'Show the dashcam video'}>
+      <Icon name="film" size={15} /> <span class="hide-xs">Video</span>
+    </button>
+  {/if}
 
   <button class="btn ghost follow" aria-pressed={playback.follow} onclick={() => playback.setFollow(!playback.follow)}
     title="Keep the map centred on the car">
@@ -182,6 +196,16 @@
     inset: 4px 0 4px 0;
     width: 100%;
     height: calc(100% - 8px);
+  }
+  .mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: color-mix(in srgb, #f47230 22%, transparent);
+    border-left: 2px solid #f47230;
+    border-right: 2px solid #f47230;
+    border-radius: 3px;
+    pointer-events: none;
   }
   .head {
     position: absolute;

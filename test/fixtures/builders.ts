@@ -256,3 +256,67 @@ export function buildMp4(...extraTopLevel: Uint8Array[]): Uint8Array {
   const mvhd = atom('mvhd', new Uint8Array(100));
   return cat(ftyp, atom('moov', mvhd), ...extraTopLevel, atom('mdat', new Uint8Array(1024)));
 }
+
+// ---------------------------------------------------------------------------
+// Timed MPEG-TS: H.264-looking frames with PTS, for video timing/cut tests
+
+/** 33-bit PTS in PES header form (marker '0010'). */
+export function ptsBytes(pts: number): number[] {
+  return [
+    0x21 | (Math.floor(pts / 2 ** 29) & 0x0e),
+    Math.floor(pts / 2 ** 22) & 0xff,
+    (Math.floor(pts / 2 ** 14) & 0xfe) | 1,
+    Math.floor(pts / 2 ** 7) & 0xff,
+    ((pts * 2) & 0xfe) | 1,
+  ];
+}
+
+export interface TimedTsOpts {
+  frames: number;
+  fps?: number;
+  /** keyframe every n frames */
+  gop?: number;
+  /** first PTS (90 kHz) */
+  pts0?: number;
+  /** bytes of slice data per frame (keyframes get 3x) */
+  frameSize?: number;
+  /** GPS payload to put after frame i */
+  gps?: (i: number) => Uint8Array | undefined;
+  /** H.265 NAL headers instead of H.264 */
+  hevc?: boolean;
+}
+
+/** A TS file whose layout is known exactly: PAT, PMT, then one PES per frame. */
+export function buildTimedTs(o: TimedTsOpts): Uint8Array {
+  const { frames, fps = 25, gop = 10, pts0 = 900_000, frameSize = 1500, gps, hevc = false } = o;
+  const VIDEO = 0x1011;
+  const GPS = 0x300;
+  const PMT = 0x100;
+  const packets: Uint8Array[] = [
+    psiPacket(0, patSection(PMT), 0),
+    psiPacket(PMT, pmtSection([[hevc ? 0x24 : 0x1b, VIDEO], [0x06, GPS]]), 0),
+  ];
+  const sc = [0, 0, 0, 1];
+  const nal = hevc
+    ? { aud: [0x46, 0x01, 0x50], ps: [0x40, 0x01, 0x0c, 0x42, 0x01, 0x01], key: [0x26, 0x01, 0xaf], slice: [0x02, 0x01, 0xd0] }
+    : { aud: [0x09, 0xf0], ps: [0x67, 0x64, 0x00, 0x33, 0x68, 0xee], key: [0x65, 0x88, 0x84], slice: [0x41, 0x9a, 0x02] };
+  let vcc = 0;
+  let gcc = 0;
+  for (let i = 0; i < frames; i++) {
+    const key = i % gop === 0;
+    const body = new Uint8Array(key ? frameSize * 3 : frameSize).fill(0x5a);
+    const es = key ? cat(sc, nal.aud, sc, nal.ps, sc, nal.key, body) : cat(sc, nal.aud, sc, nal.slice, body);
+    const pts = pts0 + Math.round((i * 90000) / fps);
+    const pes = cat([0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5, ...ptsBytes(pts)], es);
+    const v = packetize(VIDEO, pes, vcc);
+    vcc += v.length;
+    packets.push(...v);
+    const g = gps?.(i);
+    if (g) {
+      const p = packetize(GPS, privatePes(g), gcc);
+      gcc += p.length;
+      packets.push(...p);
+    }
+  }
+  return cat(...packets);
+}

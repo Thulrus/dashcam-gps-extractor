@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import { app } from '../lib/state.svelte';
   import { REPO_URL } from '../lib/meta';
+  import { playback } from '../lib/playback.svelte';
   import { fmtAlt, fmtDate, fmtDist, fmtDuration, fmtSpeed, fmtTime } from '../lib/units';
 
   let filesOpen = $state(false);
@@ -14,6 +15,9 @@
   const noGps = $derived(app.files.filter((f) => f.status === 'nogps').length);
   const errors = $derived(app.files.filter((f) => f.status === 'error').length);
   const selectedTrip = $derived(app.trips.find((t) => t.id === app.selected));
+  const tripClips = $derived(
+    selectedTrip ? app.clips.filter((c) => c.end > selectedTrip.start && c.start < selectedTrip.end) : [],
+  );
 
   function sizeMB(b: number) {
     return b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`;
@@ -41,16 +45,20 @@
         <div><dt><Icon name="clock" size={14} /> Driving time</dt><dd>{fmtDuration(selectedTrip.movingTime)}</dd></div>
         <div><dt><Icon name="gauge" size={14} /> Top speed</dt><dd>{fmtSpeed(selectedTrip.maxSpeed, app.units)}</dd></div>
         <div><dt><Icon name="gauge" size={14} /> Avg. moving speed</dt><dd>{fmtSpeed(selectedTrip.avgSpeed, app.units)}</dd></div>
-        <div><dt><Icon name="film" size={14} /> Clips</dt><dd>{selectedTrip.files.length}</dd></div>
+        <div><dt><Icon name="film" size={14} /> Video files</dt><dd>{tripClips.length}</dd></div>
         {#if selectedTrip.minAlt !== undefined}
           <div class="wide"><dt><Icon name="mountain" size={14} /> Altitude range</dt><dd>{fmtAlt(selectedTrip.minAlt, app.units)} – {fmtAlt(selectedTrip.maxAlt, app.units)}</dd></div>
         {/if}
       </dl>
       <details class="clips">
-        <summary>Clips in this trip</summary>
+        <summary>Video files in this trip</summary>
         <ul>
-          {#each selectedTrip.files as fi}
-            <li title={app.files[fi]?.path}>{app.files[fi]?.name}</li>
+          {#each tripClips as c}
+            <li>
+              <button class="clip-link" title="Jump to {app.files[c.file]?.path}" onclick={() => playback.seek(Math.max(selectedTrip.start, c.start))}>
+                <span class="tabular">{fmtTime(Math.max(selectedTrip.start, c.start))}</span> {app.files[c.file]?.name}
+              </button>
+            </li>
           {/each}
         </ul>
       </details>
@@ -260,11 +268,32 @@
   }
   .clips ul {
     margin: 6px 0 0;
-    padding-left: 18px;
+    padding: 0;
+    list-style: none;
     font-family: var(--mono);
     font-size: 12px;
-    max-height: 160px;
+    max-height: 220px;
     overflow: auto;
+  }
+  .clip-link {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: 3px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    display: flex;
+    gap: 8px;
+  }
+  .clip-link:hover {
+    background: var(--accent-soft);
+  }
+  .clip-link span {
+    color: var(--ink-2);
+    font-family: var(--font);
+    min-width: 78px;
   }
   .files {
     padding: 0;
